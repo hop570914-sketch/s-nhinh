@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Sinh Học 11 - Mô Phỏng Thực Vật C3, C4, CAM | Chuyên sâu</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui; background: #0a0f1a; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        header { background: #030712; padding: 8px 16px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #2d3a5e; z-index: 20; }
+        .btn { padding: 5px 14px; border-radius: 40px; border: none; cursor: pointer; font-weight: bold; font-size: 0.7rem; transition: 0.2s; }
+        .btn-c3 { background: #2e7d32; color: #fff; }
+        .btn-c4 { background: #b45309; color: #fff; }
+        .btn-cam { background: #7e22ce; color: #fff; }
+        .btn-tool { background: #1e293b; color: #e2e8f0; border: 1px solid #3b4a6b; }
+        .active-btn { outline: 2px solid #facc15; box-shadow: 0 0 10px #facc15; }
+        .main-layout { flex: 1; display: grid; grid-template-columns: 360px 1fr 430px; gap: 10px; padding: 10px; overflow: hidden; }
+        .panel { background: #111827ee; border-radius: 24px; border: 1px solid #2d3a5e; display: flex; flex-direction: column; overflow: hidden; }
+        .panel-header { padding: 10px 14px; border-bottom: 1px solid #2d3a5e; font-weight: bold; font-size: 0.8rem; background: #0f172a; }
+        .scroll { flex: 1; overflow-y: auto; padding: 12px 8px; scrollbar-width: thin; }
+
+        /* ========== PHẦN KHUNG CÂY ========== */
+        .stage { 
+            background: radial-gradient(circle at 30% 20%, #1e3a8a, #020617); 
+            border-radius: 20px; 
+            height: 280px;
+            display: flex; 
+            justify-content: center; 
+            align-items: flex-end; 
+            position: relative; 
+            margin-bottom: 12px; 
+            overflow: hidden; 
+            border: 1px solid #3b4a6b; 
+            transition: background 0.2s;
+        }
+        #sun { 
+            position: absolute; 
+            top: 12px; 
+            right: 20px; 
+            font-size: 36px; 
+            transition: 0.3s; 
+            filter: drop-shadow(0 0 5px gold); 
+            z-index: 5; 
+        }
+        #plant { 
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 98px;
+            transition: 0.2s; 
+            filter: drop-shadow(2px 8px 15px black); 
+            cursor: pointer; 
+            z-index: 999 !important;
+            text-align: center; 
+            line-height: 1;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+            pointer-events: auto;
+        }
+        @keyframes glowPulse { 0% { filter: drop-shadow(0 0 2px #facc15); } 100% { filter: drop-shadow(0 0 22px #facc15); } }
+        @keyframes shake { 0%,100% { transform: translateX(-50%) rotate(0deg); } 25% { transform: translateX(-50%) rotate(3deg); } 75% { transform: translateX(-50%) rotate(-3deg); } }
+        .glow-plant { animation: glowPulse 0.8s infinite alternate; }
+        .stress-plant { filter: grayscale(0.6) sepia(0.5) brightness(0.6) !important; }
+        .rain-effect, .nutrient-effect { position: absolute; pointer-events: none; z-index: 10; }
+        .rain-effect { background: rgba(100,200,255,0.6); width: 2px; height: 12px; animation: fall linear forwards; }
+        .nutrient-effect { width: 6px; height: 6px; border-radius: 50%; background: #a3e635; box-shadow: 0 0 3px #a3e635; animation: fall linear forwards; }
+        @keyframes fall { to { transform: translateY(290px); } }
+
+        .param-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; margin-top: 4px; background: #0f172a; border-radius: 16px; gap: 8px; }
+        .param-row label { font-size: 0.68rem; min-width: 90px; font-weight: 600; }
+        .param-row input[type=range] { flex: 1; height: 4px; cursor: pointer; accent-color: #10b981; }
+        .param-row span { width: 42px; text-align: center; font-size: 0.6rem; background: #1e293b; border-radius: 30px; padding: 2px; }
+        .custom { border-left: 3px solid #a855f7; background: #131e2e; }
+        .delete-param { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 1rem; padding: 0 5px; }
+        .eval-box { border-radius: 16px; padding: 10px; margin-bottom: 12px; }
+        .optimal { background: rgba(16, 185, 129, 0.2); border-left: 5px solid #10b981; }
+        .normal { background: rgba(59, 130, 246, 0.1); border-left: 5px solid #3b82f6; }
+        .danger { background: rgba(239, 68, 68, 0.25); border-left: 5px solid #ef4444; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 30px; font-size: 0.6rem; font-weight: bold; }
+        .badge-opt { background: #10b981; color: #fff; }
+        .badge-warn { background: #f59e0b; color: #000; }
+        .badge-critical { background: #ef4444; color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 0.7; } 100% { opacity: 1; } }
+        .add-area { background: #0f172a; border-radius: 20px; padding: 10px; margin: 8px 0 0 0; }
+        .add-area input, .add-area select { background: #1e293b; border: 1px solid #3b4a6b; border-radius: 30px; padding: 6px 10px; color: #fff; margin: 4px 4px; font-size: 0.65rem; }
+        .tag { display: inline-block; padding: 2px 6px; border-radius: 20px; font-size: 0.55rem; margin-left: 5px; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #1f2937; border-left: 5px solid #10b981; padding: 10px 18px; border-radius: 20px; z-index: 2000; font-size: 0.7rem; animation: slideIn 0.3s; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .chart-box { background: #0a1120; border-radius: 20px; padding: 8px; margin-bottom: 12px; border: 1px solid #2d3a5e; }
+        .tab-menu { display: flex; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid #2d3a5e; padding-bottom: 6px; }
+        .tab-btn { background: none; border: none; color: #cbd5e6; padding: 6px 16px; cursor: pointer; font-size: 0.75rem; border-radius: 30px; transition: 0.2s; }
+        .tab-btn.active { background: #a855f7; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .theory-scroll { max-height: 500px; overflow-y: auto; padding-right: 8px; }
+        .theory-box { background: #0f172a; border-radius: 20px; padding: 14px; margin-bottom: 14px; }
+        .theory-box h5 { color: #3b82f6; margin: 12px 0 6px; font-size: 0.75rem; }
+        .math-block { background: #0a0f1a; padding: 8px; border-radius: 14px; text-align: center; font-size: 0.7rem; margin: 8px 0; font-family: monospace; }
+        .help-btn { position: fixed; bottom: 24px; left: 24px; background: #a855f7; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.5rem; box-shadow: 0 6px 18px #a855f7aa; z-index: 100; transition: 0.2s; }
+        .detail-box { background: #0f172a; border-radius: 16px; padding: 10px; margin-bottom: 12px; font-size: 0.65rem; max-height: 320px; overflow-y: auto; }
+        .eval-detail-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #1e2a44; flex-wrap: wrap; }
+        .sensor-ok { color: #4ade80; }
+        .sensor-warn { color: #facc15; }
+        .sensor-bad { color: #f87171; }
+        .legend-interactive { display: flex; gap: 16px; justify-content: center; margin-top: 6px; font-size: 0.6rem; cursor: pointer; }
+        .legend-item { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 30px; background: #1e293b; transition: 0.2s; }
+        .legend-item.disabled { opacity: 0.4; text-decoration: line-through; }
+        .comparison-table { width: 100%; border-collapse: collapse; background: #0f172a; border-radius: 16px; overflow: hidden; margin: 10px 0; font-size: 0.6rem; }
+        .comparison-table th { background: #a855f7; padding: 8px; text-align: center; font-weight: bold; }
+        .comparison-table td { padding: 6px; border-bottom: 1px solid #2d3a5e; text-align: left; vertical-align: top; }
+        .guide-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 300; display: flex; justify-content: center; align-items: center; }
+        .guide-card { background: #111827; border-radius: 32px; width: 500px; max-width: 90%; border: 1px solid #a855f7; overflow: hidden; }
+        .guide-header { background: #a855f7; padding: 14px 20px; display: flex; justify-content: space-between; }
+        .guide-body { padding: 20px; min-height: 280px; }
+        .guide-footer { padding: 12px 20px; display: flex; justify-content: space-between; border-top: 1px solid #2d3a5e; }
+        .step-dot { width: 32px; height: 32px; border-radius: 50%; background: #1e293b; display: inline-flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 0.8rem; font-weight: bold; }
+        .step-dot.active { background: #10b981; color: white; }
+        .highlight { border: 3px solid #f59e0b; border-radius: 20px; animation: borderFlash 0.7s; }
+        @keyframes borderFlash { 0% { box-shadow: 0 0 0 0 #f59e0b; } 100% { box-shadow: 0 0 0 18px rgba(245,158,11,0); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnC3" class="btn btn-c3 active-btn" onclick="setPlant('C3')">🌾 C3 (Lúa, đậu)</button>
+        <button id="btnC4" class="btn btn-c4" onclick="setPlant('C4')">🌽 C4 (Ngô, mía)</button>
+        <button id="btnCAM" class="btn btn-cam" onclick="setPlant('CAM')">🌵 CAM (Xương rồng)</button>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <select id="seasonSelect" onchange="applySeason()" style="background:#1e293b; color:#fff; border-radius:30px; padding:4px 12px; font-size:0.7rem;">
+            <option value="spring">🌸 Xuân</option><option value="summer" selected>☀️ Hạ</option><option value="autumn">🍂 Thu</option><option value="winter">❄️ Đông</option>
+        </select>
+        <button class="btn btn-tool" onclick="exportReport()">📎 Xuất Excel</button>
+        <button class="btn btn-tool" onclick="saveScenario()">💾 Lưu</button>
+        <input type="file" id="loadFile" accept=".xlsx" style="display:none" onchange="loadScenario(this)">
+        <button class="btn btn-tool" onclick="document.getElementById('loadFile').click()">📂 Load</button>
+        <button class="btn btn-tool" onclick="resetSystem()">🔄 Reset</button>
+        <button class="btn btn-tool" onclick="captureChart()">📸 Chụp</button>
+    </div>
+</header>
+
+<div class="main-layout">
+    <div class="panel">
+        <div class="panel-header">🌡️ THÔNG SỐ MÔI TRƯỜNG</div>
+        <div class="scroll" id="paramsPanel"></div>
+        <div class="add-area">
+            <div style="font-size:0.7rem; margin-bottom:6px;">🧪 THÊM THÔNG SỐ THÍ NGHIỆM</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <input type="text" id="newName" placeholder="Tên yếu tố" style="flex:1">
+                <input type="number" id="newVal" placeholder="Giá trị" style="width:80px">
+                <input type="text" id="newUnit" placeholder="Đơn vị" style="width:70px">
+                <select id="newEffect" style="width:110px">
+                    <option value="1.05">📈 +5%</option><option value="1.1">📈 +10%</option><option value="1.2">📈 +20%</option>
+                    <option value="0.95">📉 -5%</option><option value="0.9">📉 -10%</option><option value="0.8">📉 -20%</option>
+                </select>
+            </div>
+            <button class="btn btn-tool" style="background:#a855f7; margin-top:8px; width:100%" onclick="addCustom()">🔬 Thêm thí nghiệm</button>
+            <div id="addMsg" style="font-size:0.55rem; color:#facc15; margin-top:4px"></div>
+        </div>
+        <div style="background:#0f172a; border-radius:18px; padding:10px; margin:8px 0 0 0">
+            <div style="font-weight:bold; font-size:0.7rem;">📊 CHỈ SỐ HIỆU QUẢ</div>
+            <div id="indices" style="font-size:0.65rem; margin-top:4px"></div>
+            <div style="font-weight:bold; font-size:0.7rem; margin-top:8px;">⚠️ NGƯỠNG CHỊU ĐỰNG</div>
+            <div id="threshold" style="font-size:0.55rem; margin-top:4px; line-height:1.3"></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="stage" id="stage">
+            <div id="sun">☀️</div>
+            <div id="plant">🌾</div>
+        </div>
+        
+        <div class="tab-menu">
+            <button class="tab-btn active" onclick="switchTab('evaluation')">📊 ĐÁNH GIÁ</button>
+            <button class="tab-btn" onclick="switchTab('theory')">📚 LÝ THUYẾT & HƯỚNG DẪN</button>
+        </div>
+        
+        <div id="tabEvaluation" class="tab-content active">
+            <div class="scroll" style="max-height: 380px;">
+                <div id="evalCard" class="eval-box normal">
+                    <div style="display:flex; justify-content:space-between;"><span style="font-weight:bold;">🔬 ĐÁNH GIÁ TỔNG QUAN</span><span id="statusBadge" class="badge badge-warn">Đang phân tích</span></div>
+                    <div id="aiText" style="font-size:0.7rem; margin-top:6px"></div>
+                </div>
+                <div style="background:#0f172a; border-radius:16px; padding:8px; margin-bottom:12px; font-size:0.65rem;">
+                    <b>📊 BẢNG GIÁ TRỊ SINH LÝ</b><br>
+                    <div style="display:flex; justify-content:space-between; margin-top:6px;"><span>🌿 Quang hợp (Pg):</span><span id="pgVal" style="font-weight:bold; color:#4ade80;">0.00</span><span>mg/dm²/h</span></div>
+                    <div style="display:flex; justify-content:space-between;"><span>🔥 Hô hấp (R):</span><span id="rVal" style="font-weight:bold; color:#f87171;">0.00</span><span>mg/dm²/h</span></div>
+                    <div style="display:flex; justify-content:space-between; background:#1e293b; padding:4px; border-radius:12px;"><span>📈 Năng suất (NPP):</span><span id="nppVal" style="font-weight:bold; color:#c084fc;">0.00</span><span>mg/dm²/h</span></div>
+                </div>
+                <div class="detail-box"><b>📋 PHÂN TÍCH CHI TIẾT & CƠ SỞ LÝ THUYẾT:</b><br><div id="detailList"></div></div>
+                <div class="detail-box"><b>🛠️ GIẢI PHÁP KỸ THUẬT THỰC TẾ:</b><br><div id="solutionList"></div></div>
+                <div class="detail-box"><b>🌿 CHỈ SỐ SINH LÝ & KHUYẾN NGHỊ:</b><br><div id="physioDetails"></div></div>
+            </div>
+        </div>
+        
+        <div id="tabTheory" class="tab-content">
+            <div class="theory-scroll">
+                <div class="theory-box">
+                    <h4 style="color:#a855f7;">📚 LÝ THUYẾT & HƯỚNG DẪN</h4>
+                    <h5>🌱 Bảng so sánh C3, C4, CAM</h5>
+                    <table class="comparison-table">
+                        <thead><tr><th>Đặc điểm</th><th>C3</th><th>C4</th><th>CAM</th></tr></thead>
+                        <tbody>
+                            <tr><td>Sản phẩm đầu</td><td>APG (3C)</td><td>AOA (4C)</td><td>AOA (4C)</td></tr>
+                            <tr><td>Chất nhận CO₂</td><td>RiDP</td><td>PEP</td><td>PEP</td></tr>
+                            <tr><td>Thời gian mở khí khổng</td><td>Ban ngày</td><td>Ban ngày</td><td>Ban đêm</td></tr>
+                            <tr><td>Cường độ QH</td><td>Trung bình</td><td>Cao</td><td>Thấp</td></tr>
+                            <tr><td>Môi trường sống</td><td>Ôn đới, ẩm</td><td>Nhiệt đới</td><td>Khô hạn</td></tr>
+                            <tr><td>Ví dụ</td><td>Lúa, đậu</td><td>Ngô, mía</td><td>Xương rồng, dứa</td></tr>
+                        </tbody>
+                    </table>
+                    <h5>🧪 Phương trình quang hợp & hô hấp</h5>
+                    <div class="math-block">6CO₂ + 12H₂O → C₆H₁₂O₆ + 6O₂ + 6H₂O</div>
+                    <div class="math-block">C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + Năng lượng</div>
+                    <h5>📈 Công thức: NPP = Pg - R (mg/dm²/h)</h5>
+                    <h5>🕹️ Hướng dẫn sử dụng</h5>
+                    <div style="font-size:0.65rem; background:#0a0f1a; padding:10px; border-radius:16px;">
+                        ✅ Chọn loại cây (C3/C4/CAM)<br>
+                        ✅ Kéo thanh trượt để thay đổi môi trường<br>
+                        ✅ Click vào chú thích đồ thị để ẩn/hiện từng đường<br>
+                        ✅ Thêm thông số thí nghiệm tùy chỉnh<br>
+                        ✅ Lưu/Load kịch bản bằng file Excel<br>
+                        ✅ Nhấn nút ❓ để được hướng dẫn từng bước
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">📈 ĐỒ THỊ & SO SÁNH</div>
+        <div class="scroll">
+            <div class="chart-box">
+                <canvas id="trendChart" style="height:155px; width:100%"></canvas>
+                <div class="legend-interactive" id="chartLegend">
+                    <span class="legend-item" data-dataset="0">🟢 Pg (Quang hợp)</span>
+                    <span class="legend-item" data-dataset="1">🔴 R (Hô hấp)</span>
+                    <span class="legend-item" data-dataset="2">🟣 NPP (Tích lũy)</span>
+                </div>
+                <div style="font-size:0.45rem; text-align:center;">👉 Click vào chú thích để bật/tắt đường</div>
+            </div>
+            <div class="chart-box">
+                <canvas id="compareChart" style="height:135px; width:100%"></canvas>
+                <div style="font-size:0.55rem; text-align:center;">So sánh NPP của 3 nhóm thực vật</div>
+            </div>
+            <div style="background:linear-gradient(145deg,#0f172a,#030712); border-radius:20px; padding:8px; text-align:center;">
+                <div style="font-size:0.55rem">🌿 SINH KHỐI TÍCH LŨY</div>
+                <div id="mass" style="font-size:1.4rem; font-weight:bold">0.00 g</div>
+            </div>
+            <div id="advice" style="margin-top:8px; background:#0f172a; border-radius:18px; padding:12px; font-size:0.65rem"></div>
+        </div>
+    </div>
+</div>
+<div class="help-btn" onclick="startInteractiveGuide()">❓</div>
+
+<script>
+    // ========== TOÀN BỘ JAVASCRIPT (ĐÃ SỬA LỖI) ==========
+    let plant = 'C3';
+    let biomass = 0.05;
+    let pgHist = Array(30).fill(12), rHist = Array(30).fill(5), nppHist = Array(30).fill(7);
+    let customs = [];
+    let initState = null;
+    let effectTimeout = null;
+    
+    let env = { light:80, temp:26, hum:70, co2:420, ph:6.5, npk:65, salt:0, airHum:65, wind:2, uv:3, flood:0, dayLen:12 };
+    let ids = ['light','temp','hum','co2','ph','npk','salt','airHum','wind','uv','flood','dayLen'];
+    let names = { light:'☀️ Ánh sáng', temp:'🌡️ Nhiệt độ', hum:'💧 Ẩm đất', co2:'🌫️ CO₂', ph:'🧪 pH đất', npk:'🥗 NPK', salt:'🧂 Độ mặn', airHum:'💨 Ẩm không khí', wind:'🌬️ Tốc độ gió', uv:'☢️ Tia UV', flood:'💧 Ngập úng', dayLen:'🕒 Giờ sáng' };
+    let units = { light:'Klux', temp:'°C', hum:'%', co2:'ppm', ph:'', npk:'%', salt:'‰', airHum:'%', wind:'m/s', uv:'', flood:'cm', dayLen:'giờ' };
+    let ranges = { light:[0,150], temp:[0,60], hum:[0,100], co2:[50,2500], ph:[0,14], npk:[0,200], salt:[0,50], airHum:[0,100], wind:[0,15], uv:[0,12], flood:[0,30], dayLen:[6,16] };
+
+    let mainChart = null, barChart = null;
+    let chartHidden = { 0: false, 1: false, 2: false };
+    
+    let guideSteps = [
+        { title: "🌾 CHỌN LOẠI CÂY", content: "Nhấn vào nút C3, C4 hoặc CAM để chọn loại cây mô phỏng.", target: ".btn-c3, .btn-c4, .btn-cam" },
+        { title: "🎚️ ĐIỀU CHỈNH THÔNG SỐ", content: "Kéo thanh trượt để thay đổi nhiệt độ, ánh sáng, CO₂, độ mặn...", target: ".param-row" },
+        { title: "📈 ĐỌC ĐỒ THỊ", content: "Click vào chú thích màu xanh, đỏ, tím để ẩn/hiện từng đường.", target: ".legend-item" },
+        { title: "🧪 THÊM THÍ NGHIỆM", content: "Nhập tên, giá trị → chọn mức ảnh hưởng. Bật checkbox để áp dụng.", target: ".add-area" },
+        { title: "💾 LƯU & LOAD", content: "Lưu bộ thông số thành Excel. Load lại file để khôi phục.", target: "header" },
+        { title: "📎 XUẤT BÁO CÁO", content: "Xuất báo cáo Excel. Chụp ảnh đồ thị để lưu kết quả.", target: "header" }
+    ];
+    let stepIdx = 0, guideOverlay = null;
+    
+    function startInteractiveGuide() { stepIdx = 0; showGuide(); }
+    function showGuide() {
+        if(guideOverlay) guideOverlay.remove();
+        if(stepIdx >= guideSteps.length) return;
+        let s = guideSteps[stepIdx];
+        guideOverlay = document.createElement('div');
+        guideOverlay.className = 'guide-overlay';
+        guideOverlay.innerHTML = `
+            <div class="guide-card">
+                <div class="guide-header"><span>📖 HƯỚNG DẪN</span><button style="background:none;border:none;color:#fff;font-size:1.2rem;cursor:pointer" onclick="closeGuide()">✕</button></div>
+                <div class="guide-body">
+                    <div style="display:flex;align-items:center;margin-bottom:15px"><div class="step-dot active">${stepIdx+1}</div><span><b>${s.title}</b></span></div>
+                    <p style="line-height:1.5;font-size:0.85rem">${s.content}</p>
+                    <div style="margin-top:15px;background:#0f172a;border-radius:10px;padding:8px;font-size:0.65rem">💡 Bước ${stepIdx+1}/${guideSteps.length}</div>
+                </div>
+                <div class="guide-footer">
+                    <button class="btn btn-tool" onclick="closeGuide()">Đóng</button>
+                    <div>
+                        <button class="btn btn-tool" onclick="prevGuide()" ${stepIdx==0?'disabled style="opacity:0.5"':''}>◀ Quay lại</button>
+                        <button class="btn btn-c3" onclick="nextGuide()">${stepIdx==guideSteps.length-1?'Hoàn tất ▶':'Tiếp theo ▶'}</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(guideOverlay);
+        let targetEl = document.querySelector(s.target);
+        if(targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetEl.classList.add('highlight');
+            setTimeout(() => targetEl.classList.remove('highlight'), 800);
+        }
+    }
+    function nextGuide() { if(stepIdx < guideSteps.length-1) { stepIdx++; showGuide(); } else closeGuide(); }
+    function prevGuide() { if(stepIdx > 0) { stepIdx--; showGuide(); } }
+    function closeGuide() { if(guideOverlay) guideOverlay.remove(); guideOverlay = null; }
+    
+    function createEffect(type, density) {
+        if(effectTimeout) clearTimeout(effectTimeout);
+        effectTimeout = setTimeout(() => {
+            let stage = document.getElementById('stage');
+            for(let i=0;i<density;i++) {
+                let el = document.createElement('div');
+                el.className = type === 'rain' ? 'rain-effect' : 'nutrient-effect';
+                el.style.position = 'absolute';
+                el.style.left = Math.random() * 100 + '%';
+                el.style.top = '-20px';
+                el.style.animationDuration = (0.5 + Math.random() * 0.6) + 's';
+                stage.appendChild(el);
+                setTimeout(() => el.remove(), 800);
+            }
+        }, 10);
+    }
+    
+    // ===== LỖI #5 ĐÃ SỬA: Giới hạn effect =====
+    function getTotalEffect() { 
+        let total = 1; 
+        for(let c of customs) if(c.apply) total *= c.effect; 
+        return Math.min(2.0, Math.max(0.5, total)); 
+    }
+    
+    function calcRaw(p, type) {
+        let L=p.light, T=p.temp, H=p.hum, C=p.co2, pH=p.ph, NPK=p.npk, S=p.salt, AH=p.airHum, W=p.wind, UV=p.uv, F=p.flood, DL=p.dayLen;
+        let phEff = Math.exp(-Math.pow(pH-6.5,2)/3.2);
+        let npkEff = Math.min(1, NPK/75);
+        let saltEff = Math.exp(-S/(type=='C3'?11:(type=='C4'?19:38)));
+        let waterEff = Math.min(1, H/80);
+        let airEff = type=='CAM' ? Math.min(1, AH/35+0.4) : Math.min(1, AH/60+0.3);
+        let windEff = Math.exp(-W/(type=='C3'?6.5:(type=='C4'?11:14)));
+        let uvEff = type=='CAM' ? Math.exp(-UV/28) : (type=='C4' ? Math.exp(-UV/14) : Math.exp(-UV/7.5));
+        let floodEff = Math.exp(-F/(type=='CAM'?5.5:(type=='C4'?9:13)));
+        let dayEff = (type=='CAM' && DL<10) ? 1.15 : Math.min(1, DL/11.5);
+        let Pg = (type=='C3') ? 142*(L/72)*(C/(C+380))*Math.exp(-Math.pow(T-25,2)/120)*saltEff*phEff*npkEff*waterEff*airEff*windEff*uvEff*floodEff*dayEff : (type=='C4') ? 218*(L/115)*(1+C/14500)*Math.exp(-Math.pow(T-35,2)/170)*saltEff*phEff*npkEff*waterEff*airEff*windEff*uvEff*floodEff*dayEff : 98*(L/92)*Math.exp(-Math.pow(T-39,2)/280)*saltEff*phEff*npkEff*Math.min(1, H/55+0.3)*airEff*windEff*uvEff*floodEff*dayEff;
+        let R = (type=='C3') ? 5.6*Math.pow(2,(T-20)/10) : (type=='C4') ? 7.4*Math.pow(1.85,(T-20)/10) : 4.0*Math.pow(1.55,(T-20)/10);
+        let NPP = Math.max(0, Pg - R);
+        // ===== LỖI #6 ĐÃ SỬA: Thêm Math.max(0.1, ...) tránh chia 0 =====
+        let WUE = NPP / (Math.max(0.1, (100-AH)/45 + W/4 + 0.5));
+        let LUE = NPP / Math.max(0.1, L/55);
+        return {Pg, R, NPP, WUE, LUE};
+    }
+    
+    function calc(p, type) { 
+        let raw = calcRaw(p, type); 
+        let effect = getTotalEffect(); 
+        // ===== LỖI #1 ĐÃ SỬA: NPP không thể lớn hơn Pg =====
+        let NPP = Math.min(raw.Pg, Math.max(0, raw.NPP)) * effect;
+        return {...raw, NPP: NPP, effect: effect}; 
+    }
+    
+    function getOpt(t) {
+        if(t=='C3') return {tMin:22,tMax:28, lMin:60,lMax:100, sMax:3, uvMax:5, wMax:5, fMax:5, npkMin:45};
+        if(t=='C4') return {tMin:30,tMax:40, lMin:100,lMax:150, sMax:15, uvMax:7, wMax:8, fMax:4, npkMin:55};
+        return {tMin:32,tMax:48, lMin:80,lMax:120, sMax:35, uvMax:9, wMax:10, fMax:3, npkMin:30};
+    }
+    
+    let curStat = null, cmp = {C3:null, C4:null, CAM:null};
+    
+    function updateMainChart() {
+        if(mainChart) mainChart.destroy();
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        const datasets = [
+            { label: 'Pg', data: pgHist, borderColor: '#4ade80', tension: 0.2, borderWidth: 2, hidden: chartHidden[0] },
+            { label: 'R', data: rHist, borderColor: '#f87171', tension: 0.2, borderWidth: 2, hidden: chartHidden[1] },
+            { label: 'NPP', data: nppHist, borderColor: '#c084fc', tension: 0.2, borderWidth: 2, fill: true, hidden: chartHidden[2] }
+        ];
+        mainChart = new Chart(ctx, { type: 'line', data: { labels: Array(30).fill(0).map((_,i)=>i+1), datasets }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false }, tooltip: { mode: 'index' } } } });
+        document.querySelectorAll('.legend-item').forEach(item => { const idx = parseInt(item.dataset.dataset); if(chartHidden[idx]) item.classList.add('disabled'); else item.classList.remove('disabled'); });
+    }
+    
+    function render() {
+        let panel = document.getElementById('paramsPanel');
+        if(!panel) return;
+        panel.innerHTML = '';
+        for(let id of ids) {
+            let step = (id==='ph')?0.1:((id==='wind'||id==='uv')?0.5:1);
+            let val = env[id];
+            panel.innerHTML += `<div class="param-row"><label>${names[id]}</label><input type="range" id="${id}" min="${ranges[id][0]}" max="${ranges[id][1]}" step="${step}" value="${val}" oninput="update('${id}',this.value)"><span id="${id}Val">${val}</span></div>`;
+        }
+        for(let i=0;i<customs.length;i++) {
+            let c = customs[i];
+            let effectText = c.effect>1?`📈+${Math.round((c.effect-1)*100)}%`:`📉-${Math.round((1-c.effect)*100)}%`;
+            panel.innerHTML += `<div class="param-row custom"><label>${c.name}<span class="tag" style="background:#a855f720; color:#d8b4fe;">${effectText}</span></label><input type="number" value="${c.value}" step="any" style="width:65px" onchange="updateCustom(${i},this.value)"><span>${c.unit}</span><label><input type="checkbox" ${c.apply?'checked':''} onchange="toggleCustom(${i})"> Áp</label><button class="delete-param" onclick="delCustom(${i})">🗑️</button></div>`;
+        }
+        for(let id of ids) { let s = document.getElementById(id+'Val'); if(s) s.innerText = env[id]; }
+        document.getElementById('threshold').innerHTML = `🌾 C3: 22-28°C, 60-100 Klux, mặn<3‰<br>🌽 C4: 30-40°C, 100-150 Klux, mặn<15‰<br>🌵 CAM: 32-48°C, 80-120 Klux, mặn<35‰`;
+    }
+    
+    function update(id,val) { 
+        let newVal = parseFloat(val);
+        if(!isNaN(newVal)) {
+            env[id] = newVal; 
+            let span = document.getElementById(id+'Val');
+            if(span) span.innerText = newVal;
+            refresh();
+        }
+    }
+    
+    function updateCustom(i,val) { customs[i].value=parseFloat(val); refresh(); toast(`Đã cập nhật ${customs[i].name} = ${val}`); }
+    function toggleCustom(i) { customs[i].apply=!customs[i].apply; render(); refresh(); toast(customs[i].apply?'Đã bật áp dụng thí nghiệm':'Đã tắt áp dụng thí nghiệm'); }
+    function delCustom(i) { customs.splice(i,1); render(); refresh(); toast('Đã xóa thông số thí nghiệm'); }
+    function getAll() { let p={...env}; for(let c of customs) if(c.apply) p[c.name]=c.value; return p; }
+    
+    function refresh() {
+        let p = getAll();
+        let s = calc(p, plant); curStat = s;
+        for(let t of ['C3','C4','CAM']) cmp[t] = calc(p,t);
+        
+        if(p.hum > 85) createEffect('rain', 4);
+        if(p.npk < 30) createEffect('nutrient', 3);
+        
+        pgHist.push(s.Pg); pgHist.shift();
+        rHist.push(s.R); rHist.shift();
+        nppHist.push(s.NPP); nppHist.shift();
+        updateMainChart();
+        
+        let stage = document.getElementById('stage');
+        stage.style.background = `radial-gradient(circle at 30% 20%, hsl(${200-Math.min(40,Math.max(0,p.temp-20))},65%,${20+p.light/7}%), #020617)`;
+        document.getElementById('sun').style.transform = `scale(${0.5+p.light/80})`;
+        let plantEl = document.getElementById('plant');
+        let icons = {'C3':'🌾','C4':'🌽','CAM':'🌵'};
+        plantEl.innerText = icons[plant];
+        
+        let opt = getOpt(plant);
+        let isOpt = (p.temp>=opt.tMin && p.temp<=opt.tMax && p.light>=opt.lMin && p.light<=opt.lMax && p.salt<=opt.sMax && p.uv<=opt.uvMax && p.wind<=opt.wMax && p.flood<=opt.fMax && p.npk>=opt.npkMin);
+        // ===== LỖI #8 ĐÃ SỬA: Thêm kiểm tra nhiệt độ thấp =====
+        let isDanger = (p.temp>opt.tMax+7 || p.salt>opt.sMax+4 || p.uv>opt.uvMax+3 || p.flood>opt.fMax+2 || p.npk<opt.npkMin-20 || p.temp<opt.tMin-8);
+        
+        plantEl.classList.remove('glow-plant', 'stress-plant');
+        if(isOpt) {
+            plantEl.classList.add('glow-plant');
+            plantEl.style.filter = "brightness(1.1)";
+            plantEl.style.animation = "none";
+        } else if(isDanger) {
+            plantEl.classList.add('stress-plant');
+            plantEl.style.animation = "shake 0.25s infinite";
+        } else {
+            plantEl.style.filter = "brightness(0.85)";
+            plantEl.style.animation = "none";
+        }
+        
+        let card=document.getElementById('evalCard'), sb=document.getElementById('statusBadge');
+        if(isOpt){ card.className="eval-box optimal"; sb.className="badge badge-opt"; sb.innerText="🌿 TỐI ƯU - Cây phát triển tốt nhất"; }
+        else if(isDanger){ card.className="eval-box danger"; sb.className="badge badge-critical"; sb.innerText="⚠️ NGUY HIỂM - Cây bị stress nặng"; }
+        else{ card.className="eval-box normal"; sb.className="badge badge-warn"; sb.innerText="📉 BÌNH THƯỜNG - Có thể cải thiện"; }
+        
+        let effectMsg = s.effect != 1 ? ` | Hệ số thí nghiệm: ${s.effect.toFixed(2)}` : '';
+        let expectedNPP = (plant=='C3'?22:plant=='C4'?45:18);
+        let compareMsg = s.NPP > expectedNPP ? ` 🌟 Vượt ${((s.NPP/expectedNPP-1)*100).toFixed(0)}% so với kỳ vọng` : (s.NPP < expectedNPP*0.7 ? ` ⚠️ Chỉ đạt ${((s.NPP/expectedNPP)*100).toFixed(0)}% kỳ vọng` : ` 📊 Đạt ${((s.NPP/expectedNPP)*100).toFixed(0)}% kỳ vọng`);
+        document.getElementById('aiText').innerHTML = `<b style="font-size:0.8rem">🌿 CÂY ${plant}</b><br>📈 Năng suất thuần NPP = <b style="color:${isDanger?'#f87171':(isOpt?'#4ade80':'#facc15')}; font-size:0.9rem">${s.NPP.toFixed(1)}</b> mg/dm²/h<br>🌞 Quang hợp Pg = ${s.Pg.toFixed(1)} mg/dm²/h &nbsp;|&nbsp; 🔥 Hô hấp R = ${s.R.toFixed(1)} mg/dm²/h${effectMsg}<br><span style="font-size:0.6rem;">📌 Kỳ vọng NPP cho ${plant}: ${expectedNPP} mg/dm²/h. ${compareMsg}</span>`;
+        document.getElementById('pgVal').innerHTML = s.Pg.toFixed(2);
+        document.getElementById('rVal').innerHTML = s.R.toFixed(2);
+        document.getElementById('nppVal').innerHTML = s.NPP.toFixed(2);
+        
+        let detailHtml = '', solutions = [];
+        let addExplain = (name, val, min, max, unit, lowExplain, highExplain, goodExplain, lowSolution, highSolution) => {
+            if(val < min) { 
+                solutions.push(lowSolution); 
+                return `<div class="eval-detail-item"><span><b>${name}:</b> ${val}${unit} (Thấp hơn ngưỡng ${min}-${max})</span><span class="sensor-bad">⚠️ Bất lợi</span><br><span style="font-size:0.55rem; color:#facc15;">📖 ${lowExplain}</span></div>`; 
+            }
+            if(val > max) { 
+                solutions.push(highSolution); 
+                return `<div class="eval-detail-item"><span><b>${name}:</b> ${val}${unit} (Vượt ngưỡng chịu đựng ${max})</span><span class="sensor-bad">⚠️ Gây stress</span><br><span style="font-size:0.55rem; color:#facc15;">📖 ${highExplain}</span></div>`; 
+            }
+            solutions.push(goodExplain);
+            return `<div class="eval-detail-item"><span><b>${name}:</b> ${val}${unit} (Trong vùng tối ưu ${min}-${max})</span><span class="sensor-ok">✅ Tốt</span><br><span style="font-size:0.55rem; color:#4ade80;">📖 ${goodExplain}</span></div>`;
+        };
+        
+        detailHtml += addExplain('🌡️ Nhiệt độ', p.temp, opt.tMin, opt.tMax, '°C',
+            `Nhiệt độ thấp <${opt.tMin}°C làm chậm hoạt động enzyme quang hợp, giảm hấp thụ CO₂, cây sinh trưởng kém.`,
+            `Nhiệt độ cao >${opt.tMax}°C gây biến tính protein, đóng khí khổng, tăng hô hấp sáng (đặc biệt ở C3), cây mất nước, cháy lá.`,
+            `Nhiệt độ ${opt.tMin}-${opt.tMax}°C là tối ưu cho enzyme Rubisco, chu trình Calvin diễn ra mạnh, cây tổng hợp chất hữu cơ tối đa.`,
+            `❄️ Giảm nhiệt: Tưới phun sương, che lưới, tăng thông gió. 🔥 Tăng nhiệt: Dùng nhà kính, che chắn gió lạnh.`);
+        
+        detailHtml += addExplain('☀️ Ánh sáng', p.light, opt.lMin, opt.lMax, 'Klux',
+            `Ánh sáng yếu <${opt.lMin}Klux: Pha sáng không đủ ATP và NADPH, chu trình Calvin bị hạn chế, cây vươn dài, lá mỏng.`,
+            `Ánh sáng quá mạnh >${opt.lMax}Klux: Gây ức chế quang hợp (photoinhibition), phá hủy trung tâm phản ứng PSII, tạo gốc oxy tự do.`,
+            `Cường độ sáng ${opt.lMin}-${opt.lMax}Klux: Đủ năng lượng cho pha sáng, lục lạp hoạt động hiệu quả, diệp lục hấp thụ mạnh.`,
+            `💡 Lắp đèn LED bổ sung (đỏ 660nm + xanh 450nm) chiếu sáng cho cây cả ban đêm để tăng thời gian quang hợp, thúc đẩy sinh trưởng.`);
+        
+        detailHtml += addExplain('🧂 Độ mặn', p.salt, 0, opt.sMax, '‰',
+            `Độ mặn thấp không ảnh hưởng. C3 rất nhạy cảm do không có cơ chế thải muối.`,
+            `Muối cao gây áp suất thẩm thấu, rễ không hút được nước, ion Na⁺ và Cl⁻ độc, phá hủy enzyme, cây héo úa.`,
+            `Độ mặn dưới ngưỡng chịu đựng: C4 và CAM có cơ chế tích lũy muối trong không bào hoặc thải qua tuyến muối.`,
+            `💧 Tưới rửa mặn bằng nước ngọt, bón thạch cao (CaSO₄), cải tạo đất, trồng cây chịu mặn.`);
+        
+        detailHtml += addExplain('🥗 NPK', p.npk, opt.npkMin, 200, '%',
+            `Thiếu NPK: Thiếu đạm (N) → cây còi cọc, lá vàng do thiếu diệp lục. Thiếu lân (P) → chậm ra hoa, rễ kém. Thiếu kali (K) → mép lá cháy khô.`,
+            `NPK quá cao gây sốc phân bón, cháy rễ, mất cân bằng dinh dưỡng, cây hút nước kém.`,
+            `NPK đủ giúp cây tổng hợp protein, diệp lục, enzyme và ATP mạnh mẽ, bộ lá xanh tốt.`,
+            `🌱 Bón phân NPK theo tỷ lệ: C3 (3:1:1), C4 (1:2:1), CAM (1:1:2), chia làm nhiều lần.`);
+        
+        // ===== LỖI #2 VÀ #4 ĐÃ SỬA: Cảnh báo pH và CO₂ =====
+        if(p.ph < 5.5) { 
+            detailHtml += `<div class="eval-detail-item"><span><b>🧪 pH đất:</b> ${p.ph} (Chua)</span><span class="sensor-warn">⚠️ Cần cải tạo</span><br><span style="font-size:0.55rem;">📖 pH thấp gây độc ion nhôm (Al³⁺) và sắt (Fe²⁺), cây không hấp thu được Ca, Mg, lân bị kết tủa.</span></div>`; 
+            solutions.push(`🧪 Bón vôi CaCO₃ với liều lượng 500-1000 kg/ha để nâng pH lên 6.0-6.5, kết hợp cày sâu, phơi ải.`); 
+        }
+        if(p.ph > 7.8) { 
+            detailHtml += `<div class="eval-detail-item"><span><b>🧪 pH đất:</b> ${p.ph} (Kiềm)</span><span class="sensor-warn">⚠️ Cần cải tạo</span><br><span style="font-size:0.55rem;">📖 pH cao gây kết tủa sắt (Fe), kẽm (Zn), mangan (Mn), cây thiếu vi lượng, lá vàng, giảm quang hợp.</span></div>`; 
+            solutions.push(`🧪 Bón lưu huỳnh (S) hoặc phân hữu cơ hoai mục để giảm pH, tưới nước rửa kiềm.`); 
+        }
+        
+        // Cảnh báo CO₂
+        if(p.co2 > 1000) { 
+            detailHtml += `<div class="eval-detail-item"><span><b>🌫️ CO₂:</b> ${p.co2}ppm (Quá cao)</span><span class="sensor-warn">⚠️ Có thể gây hại</span><br><span style="font-size:0.55rem;">📖 CO₂ > 1000ppm gây đóng khí khổng, giảm thoát hơi nước, ảnh hưởng đến hấp thu dinh dưỡng.</span></div>`; 
+            solutions.push(`🌫️ Tăng cường thông khí trong nhà kính, mở cửa sổ để giảm nồng độ CO₂.`); 
+        } else if(p.co2 < 300) { 
+            detailHtml += `<div class="eval-detail-item"><span><b>🌫️ CO₂:</b> ${p.co2}ppm (Thiếu)</span><span class="sensor-warn">⚠️ Hạn chế quang hợp</span><br><span style="font-size:0.55rem;">📖 CO₂ là nguyên liệu chính của quang hợp. Dưới 300ppm, enzyme Rubisco thiếu cơ chất, chu trình Calvin chậm lại.</span></div>`; 
+            solutions.push(`🌫️ Tăng cường thông khí trong nhà kính, bổ sung bình CO₂, bón phân hữu cơ để vi sinh vật thải CO₂.`); 
+        }
+        
+        document.getElementById('detailList').innerHTML = detailHtml;
+        document.getElementById('solutionList').innerHTML = solutions.length ? solutions.map(s=>`🔹 ${s}`).join('<br>') : '✅ Mọi yếu tố đều trong ngưỡng tối ưu, duy trì chế độ chăm sóc hiện tại.';
+        document.getElementById('indices').innerHTML = `💧 Hiệu suất sử dụng nước WUE = ${s.WUE.toFixed(2)} mg CO₂/g H₂O &nbsp;|&nbsp; ☀️ Hiệu suất ánh sáng LUE = ${s.LUE.toFixed(2)} mg CO₂/Klux`;
+        document.getElementById('physioDetails').innerHTML = `🔹 WUE (Hiệu suất nước): ${s.WUE.toFixed(2)} - ${plant=='CAM'?'CAM có WUE cao nhất nhờ đóng khí khổng ban đêm':(plant=='C4'?'C4 có WUE trung bình':'C3 có WUE thấp, cần nhiều nước')}<br>🔹 LUE (Hiệu suất ánh sáng): ${s.LUE.toFixed(2)} - ${plant=='C4'?'C4 có LUE cao nhất ở cường độ sáng mạnh':(plant=='CAM'?'CAM có LUE khá':'C3 dễ bão hòa ánh sáng')}<br>🔹 Hệ số ảnh hưởng từ thí nghiệm: ${s.effect.toFixed(3)}`;
+        
+        // ===== LỖI #3 ĐÃ SỬA: biomass không cộng NPP âm =====
+        biomass += Math.max(0, s.NPP * 0.01);
+        biomass = Math.max(0, Math.min(20, biomass));
+        document.getElementById('mass').innerHTML = biomass.toFixed(3) + ' g';
+        
+        if(barChart) barChart.destroy();
+        let ctx2 = document.getElementById('compareChart').getContext('2d');
+        barChart = new Chart(ctx2, { 
+            type: 'bar', 
+            data: { 
+                labels: ['C3 (Lúa, đậu)', 'C4 (Ngô, mía)', 'CAM (Xương rồng, dứa)'], 
+                datasets: [{ 
+                    label: 'Năng suất thuần NPP (mg/dm²/h)', 
+                    data: [cmp.C3.NPP, cmp.C4.NPP, cmp.CAM.NPP], 
+                    backgroundColor: ['#2e7d32', '#b45309', '#7e22ce'],
+                    borderRadius: 8,
+                    borderSkipped: false
+                }] 
+            }, 
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: true,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `NPP: ${context.raw.toFixed(2)} mg/dm²/h`;
+                            }
+                        }
+                    },
+                    legend: {
+                        position: 'top',
+                        labels: { font: { size: 10 }, color: '#e2e8f0' }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'mg/dm²/h', color: '#94a3b8', font: { size: 10 } },
+                        grid: { color: '#2d3a5e' }
+                    },
+                    x: {
+                        ticks: { font: { size: 9 }, color: '#cbd5e6' },
+                        grid: { display: false }
+                    }
+                }
+            } 
+        });
+        let best = (cmp.C3.NPP > cmp.C4.NPP && cmp.C3.NPP > cmp.CAM.NPP) ? 'C3' : ((cmp.C4.NPP > cmp.CAM.NPP) ? 'C4' : 'CAM');
+        document.getElementById('advice').innerHTML = `🌟 KHUYẾN NGHỊ: <b>${best}</b> cho năng suất NPP cao nhất (${Math.max(cmp.C3.NPP, cmp.C4.NPP, cmp.CAM.NPP).toFixed(1)} mg/dm²/h) trong điều kiện môi trường hiện tại. ${best=='C3'?'Phù hợp trồng ở vùng ôn đới, nhiều nước.':(best=='C4'?'Phù hợp trồng ở vùng nhiệt đới, cường độ sáng cao.':'Phù hợp trồng ở vùng khô hạn, đất mặn.')}`;
+    }
+    
+    function setPlant(type){ 
+        plant=type; 
+        let opt=getOpt(type); 
+        document.querySelectorAll('.btn-c3,.btn-c4,.btn-cam').forEach(b=>b.classList.remove('active-btn')); 
+        document.getElementById('btn'+type).classList.add('active-btn'); 
+        env.temp=(opt.tMin+opt.tMax)/2; 
+        env.light=(opt.lMin+opt.lMax)/2; 
+        env.salt=0; env.uv=2.5; env.wind=2; env.flood=0; env.ph=6.5; 
+        env.npk=opt.npkMin+10; 
+        env.co2=450; env.hum=75; env.airHum=65; env.dayLen=12; 
+        for(let id of ids){ 
+            let el=document.getElementById(id); 
+            if(el) el.value=env[id]; 
+            let span = document.getElementById(id+'Val');
+            if(span) span.innerText = env[id];
+        } 
+        render(); 
+        refresh(); 
+        if(!initState) initState = { env:{...env}, customs:JSON.parse(JSON.stringify(customs)), plant, biomass }; 
+        toast(`✅ Đã chuyển sang cây ${type} - Các thông số đã được điều chỉnh tối ưu cho loài này`); 
+    }
+    
+    function resetSystem(){ 
+        if(initState){ 
+            env={...initState.env}; 
+            customs=JSON.parse(JSON.stringify(initState.customs)); 
+            plant=initState.plant; 
+            biomass=initState.biomass; 
+            for(let id of ids){ 
+                let el=document.getElementById(id); 
+                if(el) el.value=env[id]; 
+                let span = document.getElementById(id+'Val');
+                if(span) span.innerText = env[id];
+            } 
+            document.querySelectorAll('.btn-c3,.btn-c4,.btn-cam').forEach(b=>b.classList.remove('active-btn')); 
+            document.getElementById('btn'+plant).classList.add('active-btn'); 
+            render(); 
+            refresh(); 
+            toast('🔄 Đã reset về trạng thái ban đầu!'); 
+        } else { toast('⚠️ Không có trạng thái ban đầu để reset!'); } 
+    }
+    
+    function applySeason(){ 
+        let s=document.getElementById('seasonSelect').value; 
+        let u={spring:{temp:22,light:80,hum:75}, summer:{temp:34,light:120,hum:65}, autumn:{temp:20,light:72,hum:80}, winter:{temp:14,light:50,hum:70}}[s]; 
+        if(u){ 
+            env.temp=u.temp; env.light=u.light; env.hum=u.hum; 
+            for(let id of ['temp','light','hum']){ 
+                let el=document.getElementById(id); 
+                if(el) el.value=env[id]; 
+                let span = document.getElementById(id+'Val');
+                if(span) span.innerText = env[id];
+            } 
+            render(); 
+            refresh(); 
+            toast(`🌸 Đã chuyển sang mùa ${s=='spring'?'Xuân':s=='summer'?'Hạ':s=='autumn'?'Thu':'Đông'}`); 
+        } 
+    }
+    
+    function saveScenario(){ 
+        let data=[["THÔNG SỐ MÔI TRƯỜNG","GIÁ TRỊ","ĐƠN VỊ"]]; 
+        for(let id of ids) data.push([names[id], env[id], units[id]]); 
+        data.push([],["THÔNG SỐ THÍ NGHIỆM","GIÁ TRỊ","ĐƠN VỊ","HỆ SỐ","ĐANG ÁP DỤNG"]); 
+        for(let c of customs) data.push([c.name, c.value, c.unit, c.effect, c.apply?"Có":"Không"]); 
+        data.push([],["LOẠI CÂY", plant], ["SINH KHỐI TÍCH LŨY", biomass.toFixed(3)+" g"]); 
+        let wb = XLSX.utils.book_new(); 
+        let ws = XLSX.utils.aoa_to_sheet(data); 
+        XLSX.utils.book_append_sheet(wb, ws, "KichBan"); 
+        XLSX.writeFile(wb, `KichBan_${plant}.xlsx`); 
+        toast('💾 Đã lưu kịch bản thành công!'); 
+    }
+    
+    // ===== LỖI #7 ĐÃ SỬA: Load đúng customs =====
+    function loadScenario(input){ 
+        let file=input.files[0]; 
+        if(!file) return; 
+        let reader=new FileReader(); 
+        reader.onload=e=>{ 
+            let wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'}); 
+            let sheet=wb.Sheets[wb.SheetNames[0]]; 
+            let rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:""}); 
+            let isCustomsSection = false;
+            let newCustoms = [];
+            for(let row of rows){ 
+                if(row[0] && typeof row[0]=='string'){ 
+                    // Phát hiện đầu mục THÔNG SỐ THÍ NGHIỆM
+                    if(row[0] === "THÔNG SỐ THÍ NGHIỆM") {
+                        isCustomsSection = true;
+                        continue;
+                    }
+                    // Đọc thông số môi trường
+                    for(let id of ids){ 
+                        if(row[0].includes(names[id]) || names[id].includes(row[0])){ 
+                            let v=parseFloat(row[1]); 
+                            if(!isNaN(v)) env[id]=v; 
+                            break; 
+                        } 
+                    } 
+                    if(row[0] === "LOẠI CÂY" && row[1]){ 
+                        let nt=row[1].toString(); 
+                        if(nt==='C3'||nt==='C4'||nt==='CAM') plant=nt; 
+                    } 
+                    if(row[0] === "SINH KHỐI TÍCH LŨY" && row[1]){ 
+                        let m=row[1].match(/[\d.]+/); 
+                        if(m) biomass=parseFloat(m[0]); 
+                    }
+                    // Đọc customs khi đang ở section thí nghiệm
+                    if(isCustomsSection && row[0] && row[0] !== "LOẠI CÂY" && row[0] !== "SINH KHỐI TÍCH LŨY" && row[0] !== "THÔNG SỐ MÔI TRƯỜNG" && row[0].trim() !== "" && row[1]) {
+                        let isEnv = false;
+                        for(let id of ids) if(names[id] === row[0]) { isEnv = true; break; }
+                        if(!isEnv && row[0] !== "LOẠI CÂY" && row[0] !== "SINH KHỐI TÍCH LŨY") {
+                            newCustoms.push({ 
+                                name: row[0], 
+                                value: parseFloat(row[1]), 
+                                unit: row[2] || "", 
+                                effect: parseFloat(row[3]) || 1, 
+                                apply: row[4] === "Có" 
+                            });
+                        }
+                    }
+                } 
+            }
+            if(newCustoms.length > 0) customs = newCustoms;
+            for(let id of ids){ 
+                let el=document.getElementById(id); 
+                if(el) el.value=env[id]; 
+                let span = document.getElementById(id+'Val');
+                if(span) span.innerText = env[id];
+            } 
+            document.querySelectorAll('.btn-c3,.btn-c4,.btn-cam').forEach(b=>b.classList.remove('active-btn')); 
+            document.getElementById('btn'+plant).classList.add('active-btn'); 
+            render(); 
+            refresh(); 
+            toast('📂 Đã load kịch bản thành công!'); 
+        }; 
+        reader.readAsArrayBuffer(file); 
+        input.value=''; 
+    }
+    
+    function exportReport(){ 
+        let s=curStat; 
+        let data=[["BÁO CÁO MÔ PHỎNG SINH LÝ THỰC VẬT"],[`Loại cây: ${plant}`],[`Thời gian: ${new Date().toLocaleString('vi-VN')}`],[],["THÔNG SỐ MÔI TRƯỜNG","GIÁ TRỊ","ĐƠN VỊ"]]; 
+        for(let id of ids) data.push([names[id], env[id], units[id]]); 
+        for(let c of customs) if(c.apply) data.push([c.name + " (thí nghiệm)", c.value, c.unit]); 
+        data.push([],["KẾT QUẢ ĐO LƯỜNG","GIÁ TRỊ","ĐƠN VỊ"]); 
+        data.push(["Quang hợp tổng (Pg)", s?.Pg?.toFixed(2)||"0", "mg/dm²/h"]); 
+        data.push(["Hô hấp (R)", s?.R?.toFixed(2)||"0", "mg/dm²/h"]); 
+        data.push(["Năng suất thuần (NPP)", s?.NPP?.toFixed(2)||"0", "mg/dm²/h"]); 
+        data.push(["Hiệu suất sử dụng nước (WUE)", s?.WUE?.toFixed(2)||"0", "mg CO₂/g H₂O"]); 
+        data.push(["Hiệu suất sử dụng ánh sáng (LUE)", s?.LUE?.toFixed(2)||"0", "mg CO₂/Klux"]); 
+        data.push(["Tổng sinh khối tích lũy", biomass.toFixed(3), "g"]); 
+        let wb = XLSX.utils.book_new(); 
+        let ws = XLSX.utils.aoa_to_sheet(data); 
+        XLSX.utils.book_append_sheet(wb, ws, "BaoCao"); 
+        XLSX.writeFile(wb, `BaoCao_${plant}.xlsx`); 
+        toast('📎 Đã xuất báo cáo Excel!'); 
+    }
+    
+    function captureChart(){ 
+        html2canvas(document.querySelector('.chart-box')).then(canvas=>{ 
+            let a=document.createElement('a'); 
+            a.download='bieu_do.png'; 
+            a.href=canvas.toDataURL(); 
+            a.click(); 
+            toast('📸 Đã chụp ảnh đồ thị!'); 
+        }); 
+    }
+    
+    function toast(msg){ 
+        let t=document.createElement('div'); 
+        t.className='toast'; 
+        t.innerHTML=msg; 
+        document.body.appendChild(t); 
+        setTimeout(()=>t.remove(), 2500); 
+    }
+    
+    function switchTab(tab){ 
+        document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active')); 
+        document.querySelectorAll('.tab-content').forEach(content=>content.classList.remove('active')); 
+        if(tab==='evaluation'){ 
+            document.querySelector('.tab-btn:first-child').classList.add('active'); 
+            document.getElementById('tabEvaluation').classList.add('active'); 
+        } else { 
+            document.querySelector('.tab-btn:last-child').classList.add('active'); 
+            document.getElementById('tabTheory').classList.add('active'); 
+        } 
+    }
+    
+    function addCustom(){ 
+        let n=document.getElementById('newName').value.trim(); 
+        let v=parseFloat(document.getElementById('newVal').value); 
+        let u=document.getElementById('newUnit').value.trim(); 
+        let ef=parseFloat(document.getElementById('newEffect').value); 
+        if(!n||isNaN(v)){ toast('❌ Vui lòng nhập đầy đủ tên và giá trị!'); return; } 
+        let msg = `🧪 Thông số "${n}=${v}${u}" với hệ số ảnh hưởng ${ef>1?'+':'-'}${Math.abs((ef-1)*100)}%`; 
+        document.getElementById('addMsg').innerHTML=msg; 
+        if(confirm(`Thêm thông số thí nghiệm?\n${msg}\nKhi bật áp dụng, NPP sẽ ${ef>1?'tăng':'giảm'} ${Math.abs((ef-1)*100)}%.`)){ 
+            customs.push({name:n,value:v,unit:u,apply:false,effect:ef}); 
+            render(); 
+            refresh(); 
+            document.getElementById('newName').value=''; 
+            document.getElementById('newVal').value=''; 
+            document.getElementById('newUnit').value=''; 
+            document.getElementById('addMsg').innerHTML=''; 
+            toast(`✅ Đã thêm "${n}" vào danh sách thí nghiệm!`); 
+        } 
+    }
+    
+    function initLegendEvents(){ 
+        document.querySelectorAll('.legend-item').forEach(item=>{ 
+            item.addEventListener('click',()=>{ 
+                const idx=parseInt(item.dataset.dataset); 
+                chartHidden[idx]=!chartHidden[idx]; 
+                updateMainChart(); 
+            }); 
+        }); 
+    }
+    
+    render(); 
+    refresh(); 
+    initLegendEvents(); 
+    initState = { env:{...env}, customs:JSON.parse(JSON.stringify(customs)), plant, biomass };
+    
+    window.setPlant = setPlant; 
+    window.applySeason = applySeason; 
+    window.saveScenario = saveScenario; 
+    window.loadScenario = loadScenario;
+    window.resetSystem = resetSystem; 
+    window.exportReport = exportReport; 
+    window.captureChart = captureChart;
+    window.startInteractiveGuide = startInteractiveGuide;
+    window.nextGuide = nextGuide;
+    window.prevGuide = prevGuide;
+    window.closeGuide = closeGuide;
+    window.update = update;
+    window.updateCustom = updateCustom;
+    window.toggleCustom = toggleCustom;
+    window.delCustom = delCustom;
+    window.addCustom = addCustom;
+    window.switchTab = switchTab;
+</script>
+</body>
+</html>
